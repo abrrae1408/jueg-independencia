@@ -1,0 +1,14 @@
+Texto sugerido para pegar en Google Classroom:
+
+Título: Juego — "Libertadores: La Ruta a la Gloria (1810-1830)"
+
+Descripción:
+Adjunto encontrarán el juego educativo sobre la independencia (descargable). Instrucciones rápidas:
+- Descargar `juego_independencia.zip` y descomprimir.
+- Abrir `index.html` con doble clic o servir localmente con `python3 -m http.server 8000` y abrir `http://localhost:8000`.
+
+Controles: Espacio / Flecha arriba para saltar.
+
+Si el profesor publica enlace de GitHub Pages, pueden abrirlo directamente en el navegador sin descargar.
+
+¡Disfruten y aprende historia jugando!

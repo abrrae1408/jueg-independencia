@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Libertadores: La Ruta a la Gloria (1810-1830)</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        /* --- ESTILOS GENERALES Y UI --- */
+        :root {
+            --primary-gold: #D4AF37;
+            --patriotic-red: #B22222;
+            --patriotic-blue: #003366;
+            --ui-bg: rgba(20, 20, 30, 0.95);
+        }
+
+        * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+        
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #1a1a1a;
+            font-family: 'Cinzel', serif;
+            touch-action: none; /* Previene zoom y scroll en móviles */
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            background: linear-gradient(to bottom, #87CEEB 0%, #E0F6FF 50%, #8FBC8F 100%); /* Cielo y tierra */
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* UI INTERFAZ */
+        .ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 20px;
+        }
+
+        #hud {
+            display: flex;
+            justify-content: space-between;
+            font-size: 24px;
+            color: var(--primary-gold);
+            text-shadow: 2px 2px 4px #000;
+            font-weight: bold;
+        }
+
+        .stat-box {
+            background: rgba(0,0,0,0.6);
+            padding: 10px 25px;
+            border: 2px solid var(--primary-gold);
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+
+        /* PANTALLAS (INICIO, GAMEOVER, QUIZ) */
+        .modal {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: var(--ui-bg);
+            padding: 40px;
+            border: 4px solid var(--primary-gold);
+            border-radius: 15px;
+            text-align: center;
+            color: #fff;
+            pointer-events: auto;
+            box-shadow: 0 0 30px rgba(0,0,0,0.8);
+            max-width: 90%;
+            width: 600px;
+            display: none; /* Oculto por defecto */
+            z-index: 100;
+        }
+
+        .modal.active { display: block; animation: fadeIn 0.5s; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translate(-50%, -60%); } to { opacity: 1; transform: translate(-50%, -50%); } }
+
+        h1 { color: var(--primary-gold); margin-bottom: 10px; font-size: 36px; text-shadow: 2px 2px 0 #000; }
+        h2 { color: #fff; font-size: 24px; margin-bottom: 20px; }
+        p { font-family: 'Roboto', sans-serif; line-height: 1.6; font-size: 18px; margin-bottom: 20px; color: #ddd; }
+        
+        .instructions-list {
+            text-align: left;
+            background: rgba(255,255,255,0.1);
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-family: 'Roboto', sans-serif;
+            font-size: 16px;
+        }
+
+        button {
+            background: linear-gradient(to bottom, var(--patriotic-red), #800000);
+            color: white;
+            border: 2px solid var(--primary-gold);
+            padding: 15px 40px;
+            font-size: 22px;
+            font-family: 'Cinzel', serif;
+            cursor: pointer;
+            transition: all 0.2s;
+            border-radius: 5px;
+            margin: 10px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.4);
+            text-shadow: 1px 1px 2px black;
+        }
+
+        button:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 20px var(--patriotic-red);
+        }
+
+        button:active { transform: scale(0.95); }
+
+        /* ESTILOS DEL QUIZ */
+        .quiz-options {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 12px;
+        }
+        
+        .quiz-btn {
+            width: 100%;
+            text-align: left;
+            font-size: 18px;
+            padding: 15px;
+            background: linear-gradient(to right, #333, #444);
+            border: 1px solid #666;
+            margin: 0;
+        }
+        
+        .quiz-btn:hover {
+            background: linear-gradient(to right, var(--patriotic-blue), #2a4d69);
+            border-color: var(--primary-gold);
+        }
+
+        /* ADAPTACIÓN MÓVIL */
+        #mobile-controls {
+            position: absolute;
+            bottom: 40px;
+            width: 100%;
+            text-align: center;
+            pointer-events: none;
+            display: none;
+        }
+        
+        .touch-hint {
+            color: white;
+            opacity: 0.8;
+            font-family: 'Roboto', sans-serif;
+            text-shadow: 2px 2px 4px black;
+            background: rgba(0,0,0,0.4);
+            padding: 10px 20px;
+            border-radius: 20px;
+            display: inline-block;
+        }
+
+        @media (max-width: 768px) {
+            #mobile-controls { display: block; }
+            h1 { font-size: 26px; }
+            .stat-box { font-size: 16px; padding: 8px 15px; }
+            .modal { padding: 25px; width: 95%; }
+            p { font-size: 16px; }
+            button { padding: 12px 25px; font-size: 18px; }
+        }
+
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+    
+    <!-- HUD -->
+    <div class="ui-layer">
+        <div id="hud">
+            <div class="stat-box">🏆 Puntaje: <span id="scoreDisplay">0</span></div>
+            <div class="stat-box">📅 Año: <span id="yearDisplay">1810</span></div>
+        </div>
+        <div id="mobile-controls">
+            <p class="touch-hint">👆 Toca la pantalla o presiona ESPACIO para saltar</p>
+        </div>
+    </div>
+
+    <!-- PANTALLA DE INICIO -->
+    <div id="startScreen" class="modal active">
+        <h1>Campaña Libertadora</h1>
+        <p>Venezuela, 1810-1830. El destino de la nación está en tus manos.</p>
+        
+        <div class="instructions-list">
+            <strong>Instrucciones de Mando:</strong>
+            <br>⚔️ <strong>Objetivo:</strong> Cabalga hasta 1830 sorteando obstáculos.
+            <br>🐎 <strong>Controles:</strong> [ESPACIO] o [FLECHA ARRIBA] para saltar.
+            <br>📜 <strong>Sabiduría:</strong> Recolecta las "Actas" para responder preguntas históricas y ganar puntos vitales.
+            <br>⚠️ <strong>Peligro:</strong> Evita los cañones realistas y rocas del camino.
+        </div>
+
+        <button onclick="game.start()">¡A la Batalla!</button>
+    </div>
+
+    <!-- PANTALLA DE GAME OVER -->
+    <div id="gameOverScreen" class="modal">
+        <h1 style="color: var(--patriotic-red);">¡Has caído en combate!</h1>
+        <div id="deathMessage">
+            <p>Tu sacrificio será recordado, pero la independencia requiere perseverancia.</p>
+        </div>
+        <h2 style="color: var(--primary-gold);">Puntaje Final: <span id="finalScore">0</span></h2>
+        <button onclick="game.reset()">Reintentar Campaña</button>
+    </div>
+
+    <!-- PANTALLA DE QUIZ -->
+    <div id="quizScreen" class="modal">
+        <h3 style="color: var(--primary-gold); margin-bottom: 10px;">📜 Desafío Histórico</h3>
+        <h2 id="quizQuestion" style="font-family: 'Roboto', sans-serif; font-weight: bold;">Pregunta</h2>
+        <div id="quizOptions" class="quiz-options">
+            <!-- Opciones generadas dinámicamente -->
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * SISTEMA DE AUDIO (Web Audio API)
+ * Sonidos sintéticos generados en tiempo real para evitar archivos externos.
+ */
+const AudioSys = {
+    ctx: null,
+    init: function() {
+        window.AudioContext = window.AudioContext || window.webkitAudioContext;
+        this.ctx = new AudioContext();
+    },
+    playTone: function(freq, type, duration, vol = 0.1) {
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+        gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + duration);
+    },
+    playJump: function() { 
+        // Sonido de galope/salto
+        this.playTone(150, 'sawtooth', 0.1, 0.2);
+        setTimeout(() => this.playTone(200, 'square', 0.2, 0.1), 50);
+    },
+    playCollect: function() { 
+        // Sonido mágico al agarrar pergamino
+        this.playTone(600, 'sine', 0.1, 0.1); 
+        setTimeout(() => this.playTone(1200, 'sine', 0.3, 0.1), 100);
+    },
+    playCrash: function() { 
+        // Ruido grave de impacto
+        this.playTone(80, 'sawtooth', 0.5, 0.4);
+        setTimeout(() => this.playTone(60, 'square', 0.4, 0.3), 100); 
+    },
+    playWin: function() {
+        // Fanfarria simple
+        [440, 554, 659, 880].forEach((f, i) => setTimeout(() => this.playTone(f, 'square', 0.3, 0.2), i * 150));
+    }
+};
+
+/**
+ * BASE DE DATOS DE PREGUNTAS (Profundidad Académica)
+ */
+const questions = [
+    { 
+        q: "El 19 de abril de 1810 marca el inicio de la independencia. ¿Qué cargo fue destituido en ese acto?", 
+        a: ["Vicente Emparan (Capitán General)", "José Bonaparte (Rey)", "Simón Bolívar (Coronel)"], 
+        correct: 0 
+    },
+    { 
+        q: "¿Qué documento fundamental se firmó el 5 de julio de 1811?", 
+        a: ["El Acta de la Declaración de Independencia", "El Manifiesto de Cartagena", "La Constitución de Cúcuta"], 
+        correct: 0 
+    },
+    { 
+        q: "En 1813, Bolívar recibe el título de 'Libertador'. ¿Tras qué exitosa campaña ocurrió esto?", 
+        a: ["La Campaña Admirable", "La Campaña del Sur", "La Campaña de Guayana"], 
+        correct: 0 
+    },
+    { 
+        q: "¿Qué congreso, instalado en 1819, sentó las bases para la creación de la Gran Colombia?", 
+        a: ["Congreso de Angostura", "Congreso de Cariaco", "Congreso de Valencia"], 
+        correct: 0 
+    },
+    { 
+        q: "La Batalla de Carabobo (1821) fue decisiva. ¿Quién lideró la Primera División, incluyendo a los Bravos de Apure?", 
+        a: ["José Antonio Páez", "Manuel Cedeño", "Ambrosio Plaza"], 
+        correct: 0 
+    },
+    { 
+        q: "¿Qué trágico evento en 1830 marcó el fin del sueño de integración de Bolívar?", 
+        a: ["La disolución de la Gran Colombia", "La pérdida de la Primera República", "La invasión realista de Coro"], 
+        correct: 0 
+    },
+    { 
+        q: "En el Congreso de Angostura, Bolívar pronunció su célebre discurso proponiendo:", 
+        a: ["Un Poder Moral Republicano", "La Monarquía Constitucional", "La esclavitud perpetua"], 
+        correct: 0 
+    },
+    { 
+        q: "¿Quién fue el autor intelectual principal del proyecto 'Colombia' (La Grande) antes de Bolívar?", 
+        a: ["Francisco de Miranda", "Andrés Bello", "Simón Rodríguez"], 
+        correct: 0 
+    }
+];
+
+/**
+ * MOTOR DEL JUEGO
+ */
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+const game = {
+    running: false,
+    paused: false,
+    score: 0,
+    year: 1810,
+    yearProgress: 0,
+    speed: 7,
+    baseSpeed: 7,
+    frame: 0,
+    entities: [],
+    player: null,
+    bgOffset: 0,
+
+    start: function() {
+        AudioSys.init();
+        document.getElementById('startScreen').classList.remove('active');
+        document.getElementById('gameOverScreen').classList.remove('active');
+        this.resetGameData();
+        this.loop();
+    },
+
+    reset: function() {
+        this.start();
+    },
+
+    resetGameData: function() {
+        this.running = true;
+        this.paused = false;
+        this.score = 0;
+        this.year = 1810;
+        this.yearProgress = 0;
+        this.speed = this.baseSpeed;
+        this.entities = [];
+        this.player = new Player();
+        this.updateUI();
+    },
+
+    loop: function() {
+        if (!this.running) return;
+        
+        if (!this.paused) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            this.drawBackground(); // Parallax complejo
+            this.player.update();
+            this.player.draw();
+            this.handleEntities(); // Obstáculos y Quiz
+            this.updateYear();
+            this.drawVignette(); // Efecto cine
+            this.frame++;
+        }
+
+        requestAnimationFrame(() => this.loop());
+    },
+
+    drawBackground: function() {
+        // 1. Cielo (Gradiente dinámico según año)
+        let skyColor = this.year < 1815 ? ["#87CEEB", "#E0F6FF"] : ["#4682B4", "#B0C4DE"]; // Tarde vs Mañana
+        const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+        gradient.addColorStop(0, skyColor[0]);
+        gradient.addColorStop(1, skyColor[1]);
+        ctx.fillStyle = gradient;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // 2. Sol / Luna
+        ctx.fillStyle = "rgba(255, 255, 200, 0.8)";
+        ctx.beginPath();
+        ctx.arc(canvas.width - 100, 80, 40, 0, Math.PI*2);
+        ctx.fill();
+
+        // 3. Montañas Lejanas (Lento) - Avila/Andes estilizados
+        this.drawLayer(0.2, '#5F9EA0', 300, (x, y) => {
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x + 150, y - 200); // Pico alto
+            ctx.lineTo(x + 300, y - 50);
+            ctx.lineTo(x + 400, y);
+            ctx.fill();
+        });
+
+        // 4. Colinas Medias (Medio)
+        this.drawLayer(0.5, '#6B8E23', 150, (x, y) => {
+            ctx.beginPath();
+            ctx.ellipse(x + 100, y, 150, 80, 0, Math.PI, 0);
+            ctx.fill();
+        });
+
+        // 5. Suelo (Rápido)
+        this.bgOffset += this.speed;
+        // Tierra base
+        ctx.fillStyle = "#556B2F"; 
+        ctx.fillRect(0, canvas.height - 100, canvas.width, 100);
+        
+        // Textura de velocidad en suelo
+        ctx.fillStyle = "#485c26";
+        let stripeX = -(this.bgOffset % 100);
+        while(stripeX < canvas.width) {
+            ctx.fillRect(stripeX, canvas.height - 95, 60, 15);
+            stripeX += 100;
+        }
+    },
+
+    drawLayer: function(speedMult, color, widthUnit, drawFn) {
+        ctx.fillStyle = color;
+        let offset = (this.bgOffset * speedMult) % (widthUnit * 2);
+        let startX = -offset - widthUnit;
+        while(startX < canvas.width + widthUnit) {
+            drawFn(startX, canvas.height - 100);
+            startX += widthUnit; 
+        }
+    },
+
+    drawVignette: function() {
+        const grad = ctx.createRadialGradient(canvas.width/2, canvas.height/2, canvas.height/2, canvas.width/2, canvas.height/2, canvas.height);
+        grad.addColorStop(0, "rgba(0,0,0,0)");
+        grad.addColorStop(1, "rgba(50,20,0,0.3)"); // Tinte sepia/histórico
+        ctx.fillStyle = grad;
+        ctx.fillRect(0,0,canvas.width, canvas.height);
+    },
+
+    handleEntities: function() {
+        // Lógica de spawn (Generación procedimental básica)
+        if (this.frame % 100 === 0) { 
+            // Probabilidad: 30% Quiz, 70% Obstáculo
+            if (Math.random() > 0.7) {
+                this.entities.push(new QuizItem());
+            } else {
+                this.entities.push(new Obstacle());
+            }
+        }
+
+        for (let i = this.entities.length - 1; i >= 0; i--) {
+            let ent = this.entities[i];
+            ent.update();
+            ent.draw();
+
+            // Colisiones
+            if (this.checkCollision(this.player, ent)) {
+                if (ent.type === 'obstacle') {
+                    AudioSys.playCrash();
+                    this.gameOver();
+                } else if (ent.type === 'quiz') {
+                    AudioSys.playCollect();
+                    this.triggerQuiz();
+                    this.entities.splice(i, 1);
+                }
+            }
+
+            // Limpieza
+            if (ent.x + ent.width < 0) {
+                this.entities.splice(i, 1);
+                if(ent.type === 'obstacle') this.score += 50; // Puntos por esquivar
+            }
+        }
+        this.updateUI();
+    },
+
+    checkCollision: function(p, e) {
+        const buffer = 15; // Hitbox permisiva
+        return (
+            p.x + buffer < e.x + e.width &&
+            p.x + p.width - buffer > e.x &&
+            p.y + buffer < e.y + e.height &&
+            p.y + p.height - buffer > e.y
+        );
+    },
+
+    updateYear: function() {
+        // El año avanza basado en la distancia recorrida
+        this.yearProgress += 0.03;
+        if(this.yearProgress >= 10) {
+            this.year++;
+            this.yearProgress = 0;
+            this.speed += 0.15; // Aumenta dificultad progresivamente
+            if (this.year === 1821) this.showMessage("¡Batalla de Carabobo!");
+        }
+        if(this.year > 1830) {
+            this.year = 1830; // Final del juego (Victoria técnica, modo infinito continúa)
+        }
+    },
+
+    showMessage: function(msg) {
+        // Sistema simple de notificaciones en canvas (opcional)
+        // Podría implementarse para eventos históricos
+    },
+
+    updateUI: function() {
+        document.getElementById('scoreDisplay').innerText = Math.floor(this.score);
+        document.getElementById('yearDisplay').innerText = Math.floor(this.year);
+    },
+
+    gameOver: function() {
+        this.running = false;
+        document.getElementById('finalScore').innerText = Math.floor(this.score);
+        document.getElementById('gameOverScreen').classList.add('active');
+    },
+
+    triggerQuiz: function() {
+        this.paused = true;
+        // Selección aleatoria sin repetir inmediata (simplificado)
+        const q = questions[Math.floor(Math.random() * questions.length)];
+        
+        const modal = document.getElementById('quizScreen');
+        const title = document.getElementById('quizQuestion');
+        const optionsDiv = document.getElementById('quizOptions');
+
+        title.innerText = q.q;
+        optionsDiv.innerHTML = '';
+
+        q.a.forEach((opt, index) => {
+            const btn = document.createElement('button');
+            btn.className = 'quiz-btn';
+            btn.innerText = opt;
+            btn.onclick = () => {
+                if (index === q.correct) {
+                    AudioSys.playWin();
+                    this.score += 500; // Gran bonificación
+                    modal.style.display = 'none';
+                    this.paused = false;
+                } else {
+                    AudioSys.playCrash();
+                    modal.style.display = 'none';
+                    this.gameOver(); // Fallar una pregunta histórica es fatal
+                }
+            };
+            optionsDiv.appendChild(btn);
+        });
+
+        modal.style.display = 'block';
+    }
+};
+
+/**
+ * ENTIDADES GRAFICAS (Canvas Drawing)
+ */
+class Player {
+    constructor() {
+        this.width = 70;
+        this.height = 70;
+        this.x = 100;
+        this.groundY = canvas.height - 100 - this.height;
+        this.y = this.groundY;
+        this.vy = 0;
+        this.gravity = 0.9;
+        this.jumpForce = -18;
+        this.isJumping = false;
+    }
+
+    jump() {
+        if (!this.isJumping) {
+            this.vy = this.jumpForce;
+            this.isJumping = true;
+            AudioSys.playJump();
+        }
+    }
+
+    update() {
+        this.y += this.vy;
+        if (this.y < this.groundY) {
+            this.vy += this.gravity;
+        } else {
+            this.y = this.groundY;
+            this.isJumping = false;
+            this.vy = 0;
+        }
+    }
+
+    draw() {
+        ctx.save();
+        
+        // Sombra dinámica
+        const shadowScale = 1 - ((this.groundY - this.y) / 200);
+        ctx.fillStyle = 'rgba(0,0,0,0.3)';
+        ctx.beginPath();
+        ctx.ellipse(this.x + 35, this.groundY + this.height + 10, 25 * shadowScale, 6 * shadowScale, 0, 0, Math.PI*2);
+        ctx.fill();
+
+        // DIBUJO DEL LLANERO (Geometría Canvas)
+        const anim = Math.sin(game.frame * 0.4) * 5; // Animación respiración/galope
+
+        // Caballo Cuerpo
+        ctx.fillStyle = '#f0f0f0'; // Blanco
+        ctx.fillRect(this.x, this.y + 30 + anim, 50, 25); 
+        
+        // Caballo Cabeza y Cuello
+        ctx.beginPath();
+        ctx.moveTo(this.x + 50, this.y + 30 + anim);
+        ctx.lineTo(this.x + 70, this.y + 10 + anim); // Orejas
+        ctx.lineTo(this.x + 65, this.y + 45 + anim);
+        ctx.fill();
+
+        // Caballo Patas (Animación Cíclica)
+        const legL = Math.sin(game.frame * 0.8) * 15;
+        const legR = Math.cos(game.frame * 0.8) * 15;
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#ddd';
+        
+        ctx.beginPath(); // Traseras
+        ctx.moveTo(this.x + 5, this.y + 55 + anim);
+        ctx.lineTo(this.x - 5 + legL, this.y + 75);
+        ctx.stroke();
+
+        ctx.beginPath(); // Delanteras
+        ctx.moveTo(this.x + 45, this.y + 55 + anim);
+        ctx.lineTo(this.x + 55 + legR, this.y + 75);
+        ctx.stroke();
+        
+        // Jinete (Llanero)
+        // Pierna
+        ctx.fillStyle = '#333'; // Pantalón oscuro
+        ctx.fillRect(this.x + 20, this.y + 35 + anim, 10, 20);
+
+        // Torso (Camisa Roja Patriota)
+        ctx.fillStyle = '#B22222'; 
+        ctx.fillRect(this.x + 20, this.y + 10 + anim, 18, 25);
+
+        // Capa (Amarilla)
+        ctx.fillStyle = '#FFD700';
+        ctx.beginPath();
+        ctx.moveTo(this.x + 22, this.y + 12 + anim);
+        ctx.lineTo(this.x - 10, this.y + 25 + Math.sin(game.frame * 0.5)*8); // Ondeando
+        ctx.lineTo(this.x + 22, this.y + 30 + anim);
+        ctx.fill();
+
+        // Cabeza
+        ctx.fillStyle = '#D2B48C'; // Piel
+        ctx.fillRect(this.x + 22, this.y - 2 + anim, 14, 14);
+
+        // Sombrero de Cogollo
+        ctx.fillStyle = '#DEB887';
+        ctx.beginPath();
+        ctx.ellipse(this.x + 29, this.y - 2 + anim, 15, 4, 0, 0, Math.PI*2);
+        ctx.fill();
+        ctx.fillRect(this.x + 24, this.y - 8 + anim, 10, 6);
+
+        // Lanza
+        ctx.strokeStyle = '#5C4033';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(this.x + 35, this.y + 20 + anim);
+        ctx.lineTo(this.x + 60, this.y - 20 + anim);
+        ctx.stroke();
+
+        ctx.restore();
+    }
+}
+
+class Obstacle {
+    constructor() {
+        this.width = 50;
+        this.height = 40;
+        this.x = canvas.width;
+        this.y = canvas.height - 100 - this.height;
+        this.type = 'obstacle';
+        this.variant = Math.random() > 0.5 ? 'cannon' : 'rock';
+    }
+
+    update() {
+        this.x -= game.speed;
+    }
+
+    draw() {
+        if (this.variant === 'cannon') {
+            // Cañón Realista
+            ctx.fillStyle = '#2F4F4F'; // Gris oscuro verdoso
+            // Rueda
+            ctx.beginPath();
+            ctx.arc(this.x + 25, this.y + 30, 12, 0, Math.PI*2);
+            ctx.fill();
+            ctx.strokeStyle = '#111';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            // Tubo
+            ctx.fillStyle = '#000';
+            ctx.beginPath();
+            ctx.moveTo(this.x + 25, this.y + 25);
+            ctx.lineTo(this.x - 5, this.y + 15); // Inclinado hacia arriba/atrás
+            ctx.lineTo(this.x + 45, this.y + 15);
+            ctx.lineTo(this.x + 45, this.y + 30);
+            ctx.fill();
+        } else {
+            // Roca del camino
+            ctx.fillStyle = '#696969';
+            ctx.beginPath();
+            ctx.moveTo(this.x, this.y + 40);
+            ctx.lineTo(this.x + 15, this.y + 10);
+            ctx.lineTo(this.x + 35, this.y + 5);
+            ctx.lineTo(this.x + 50, this.y + 40);
+            ctx.fill();
+            // Detalle sombra
+            ctx.fillStyle = 'rgba(0,0,0,0.2)';
+            ctx.beginPath();
+            ctx.moveTo(this.x + 35, this.y + 5);
+            ctx.lineTo(this.x + 50, this.y + 40);
+            ctx.lineTo(this.x + 15, this.y + 40);
+            ctx.fill();
+        }
+    }
+}
+
+class QuizItem {
+    constructor() {
+        this.width = 40;
+        this.height = 50;
+        this.x = canvas.width;
+        this.y = canvas.height - 280; // Altura de salto medio
+        this.type = 'quiz';
+        this.floatOffset = Math.random() * 10;
+    }
+
+    update() {
+        this.x -= game.speed;
+    }
+
+    draw() {
+        const yPos = this.y + Math.sin((game.frame + this.floatOffset) * 0.1) * 10;
+        
+        // Pergamino
+        ctx.fillStyle = '#F5DEB3';
+        ctx.fillRect(this.x, yPos, this.width, this.height);
+        
+        // Bordes enrollados
+        ctx.fillStyle = '#DEB887';
+        ctx.fillRect(this.x, yPos, this.width, 5); // Top
+        ctx.fillRect(this.x, yPos + this.height - 5, this.width, 5); // Bottom
+        
+        // Sello Real/Patriota
+        ctx.fillStyle = '#B22222';
+        ctx.beginPath();
+        ctx.arc(this.x + this.width/2, yPos + this.height/2, 8, 0, Math.PI*2);
+        ctx.fill();
+        
+        // Brillo mágico
+        ctx.strokeStyle = `rgba(255, 215, 0, ${Math.abs(Math.sin(game.frame * 0.1))})`;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(this.x - 5, yPos - 5, this.width + 10, this.height + 10);
+    }
+}
+
+// INPUT HANDLERS
+window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' || e.code === 'ArrowUp') {
+        if (game.running && !game.paused) game.player.jump();
+        if (!game.running && document.getElementById('startScreen').classList.contains('active') === false) {
+            // Prevenir reinicio accidental inmediato, pero permitir si es game over
+             if(document.getElementById('gameOverScreen').classList.contains('active')) game.reset();
+        }
+    }
+});
+
+window.addEventListener('touchstart', (e) => {
+    if (game.running && !game.paused) {
+        game.player.jump();
+    }
+}, {passive: false});
+
+</script>
+</body>
+</html>
